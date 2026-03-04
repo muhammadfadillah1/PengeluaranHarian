@@ -1,0 +1,864 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>DompetChina | Expense Tracker</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;600;800&family=JetBrains+Mono:wght@400;700&display=swap" rel="stylesheet">
+    <style>
+        :root { --primary: #ef4444; --success: #10b981; --bg: #0f172a; --card: #1e293b; }
+        body { font-family: 'Inter', sans-serif; background-color: var(--bg); color: #e2e8f0; -webkit-tap-highlight-color: transparent; }
+        .mono { font-family: 'JetBrains Mono', monospace; }
+        
+        .glass-panel {
+            background: rgba(30, 41, 59, 0.8);
+            backdrop-filter: blur(12px);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 16px;
+        }
+
+        .input-field {
+            background: #0f172a;
+            border: 1px solid #334155;
+            color: #fff;
+            transition: all 0.2s;
+        }
+        .input-field:focus { outline: none; border-color: #ef4444; box-shadow: 0 0 0 2px rgba(239, 68, 68, 0.2); }
+
+        .btn-add {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            transition: transform 0.2s;
+        }
+        .btn-add:active { transform: scale(0.98); }
+
+        .btn-reset {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            transition: transform 0.2s;
+        }
+        .btn-reset:active { transform: scale(0.98); }
+
+        .progress-bar { transition: width 0.5s ease, background-color 0.3s; }
+        
+        ::-webkit-scrollbar { width: 6px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #334155; border-radius: 3px; }
+
+        .allowance-badge {
+            background: linear-gradient(135deg, #8b5cf6 0%, #7c3aed 100%);
+            animation: pulse 2s infinite;
+        }
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.9; }
+        }
+        .over-limit {
+            animation: shake 0.5s;
+            border: 2px solid #ef4444 !important;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-4px); }
+            75% { transform: translateX(4px); }
+        }
+
+        .month-badge {
+            background: rgba(139, 92, 246, 0.2);
+            border: 1px solid rgba(139, 92, 246, 0.5);
+            padding: 4px 12px;
+            border-radius: 20px;
+            font-size: 10px;
+            color: #a78bfa;
+        }
+
+        .tab-nav {
+            display: flex;
+            gap: 8px;
+            background: rgba(15, 23, 42, 0.5);
+            padding: 6px;
+            border-radius: 12px;
+            margin-bottom: 20px;
+            overflow-x: auto;
+        }
+        .tab-btn {
+            flex: 1;
+            min-width: 100px;
+            padding: 10px 16px;
+            border: none;
+            background: transparent;
+            color: #94a3b8;
+            font-weight: 600;
+            font-size: 13px;
+            border-radius: 10px;
+            cursor: pointer;
+            transition: all 0.3s;
+            white-space: nowrap;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 6px;
+        }
+        .tab-btn.active {
+            background: linear-gradient(135deg, #ef4444 0%, #dc2626 100%);
+            color: white;
+            box-shadow: 0 4px 12px rgba(239, 68, 68, 0.3);
+        }
+        .tab-content {
+            display: none;
+        }
+        .tab-content.active {
+            display: block;
+            animation: fadeIn 0.3s;
+        }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(10px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+
+        .chart-container {
+            position: relative;
+            height: 250px;
+            width: 100%;
+        }
+
+        .monthly-card {
+            background: rgba(30, 41, 59, 0.6);
+            border: 1px solid rgba(255, 255, 255, 0.05);
+            border-radius: 12px;
+            padding: 16px;
+            margin-bottom: 12px;
+            transition: transform 0.2s;
+        }
+        .monthly-card:active {
+            transform: scale(0.98);
+        }
+    </style>
+</head>
+<body class="min-h-screen p-4 pb-20">
+
+    <div class="max-w-md mx-auto">
+        
+        <!-- Header -->
+        <header class="flex justify-between items-center mb-6">
+            <div>
+                <h1 class="text-2xl font-extrabold text-white tracking-tight flex items-center gap-2">
+                    <i class="fas fa-yen-sign text-red-500"></i>Dompet<span class="text-red-500">China</span>
+                </h1>
+                <p class="text-[10px] text-slate-400 uppercase tracking-wider">Auto-Saved Tracker</p>
+            </div>
+            <span id="current-month-badge" class="month-badge">Jan 2025</span>
+        </header>
+
+        <!-- TAB NAVIGATION -->
+        <div class="tab-nav">
+            <button class="tab-btn active" onclick="switchTab('dashboard')">
+                <i class="fas fa-chart-pie"></i> Dashboard
+            </button>
+            <button class="tab-btn" onclick="switchTab('rekap')">
+                <i class="fas fa-chart-line"></i> Rekap
+            </button>
+            <button class="tab-btn" onclick="switchTab('riwayat')">
+                <i class="fas fa-list"></i> Riwayat
+            </button>
+        </div>
+
+        <!-- TAB DASHBOARD -->
+        <div id="tab-dashboard" class="tab-content active">
+            <!-- Settings -->
+            <div class="glass-panel p-4 mb-6 flex gap-3 items-end">
+                <div class="flex-1">
+                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Target (Rp)</label>
+                    <input type="number" id="setting-target" value="2500000" class="w-full input-field rounded-lg px-3 py-2 text-sm font-bold text-right">
+                </div>
+                <div class="flex-1">
+                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Kurs (1 CNY = Rp)</label>
+                    <input type="number" id="setting-kurs" value="2200" class="w-full input-field rounded-lg px-3 py-2 text-sm font-bold text-right">
+                </div>
+                <button onclick="saveSettings()" class="bg-slate-700 hover:bg-slate-600 text-white px-3 py-2 rounded-lg text-xs font-bold h-[38px]">
+                    <i class="fas fa-save"></i>
+                </button>
+            </div>
+
+            <!-- Main Stats -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="glass-panel p-4 text-center border-b-4 border-green-500">
+                    <div class="text-[10px] text-slate-400 uppercase mb-1">Sisa Budget (Rp)</div>
+                    <div class="text-xl font-bold text-green-400 mono" id="display-sisa-rp">Rp 0</div>
+                </div>
+                <div class="glass-panel p-4 text-center border-b-4 border-blue-500">
+                    <div class="text-[10px] text-slate-400 uppercase mb-1">Boleh Belanja (CNY)</div>
+                    <div class="text-xl font-bold text-blue-400 mono" id="display-sisa-cny">¥ 0</div>
+                </div>
+            </div>
+
+            <!-- JATAH HARIAN -->
+            <div class="glass-panel p-4 mb-6 allowance-badge relative overflow-hidden">
+                <div class="absolute top-0 right-0 w-16 h-16 bg-white/10 rounded-full -translate-y-1/2 translate-x-1/2"></div>
+                <div class="flex justify-between items-start mb-2">
+                    <div>
+                        <div class="text-[10px] text-purple-200 uppercase font-bold tracking-wider">💰 Sisa Jatah Hari Ini</div>
+                        <div class="text-2xl font-extrabold text-white mono mt-1" id="daily-remaining">¥ 0</div>
+                    </div>
+                    <div class="text-right">
+                        <div class="text-[10px] text-purple-200 uppercase">📅 Gajian Dalam</div>
+                        <div class="text-lg font-bold text-white mono" id="days-countdown">0 hari</div>
+                    </div>
+                </div>
+                
+                <div class="mb-2">
+                    <div class="flex justify-between text-[10px] text-purple-200 mb-1">
+                        <span>Dipakai: <span id="today-spent-text">¥ 0</span> dari <span id="daily-allowance-text">¥ 0</span></span>
+                        <span id="daily-percent-text">0%</span>
+                    </div>
+                    <div class="w-full bg-purple-900/40 rounded-full h-3 overflow-hidden">
+                        <div id="daily-progress-bar" class="progress-bar bg-green-400 h-3 rounded-full" style="width: 0%"></div>
+                    </div>
+                </div>
+                
+                <p class="text-[10px] text-purple-200/80">
+                    <i class="fas fa-info-circle mr-1"></i>
+                    Hitung: (Sisa Kuai ÷ Hari) - Pengeluaran Hari Ini
+                </p>
+                <p id="daily-warning" class="text-xs text-red-300 mt-2 hidden font-bold bg-red-900/40 p-2 rounded border border-red-700/50 text-center">
+                    ⚠️ Pengeluaran hari ini melebihi jatah harian!
+                </p>
+            </div>
+
+            <!-- Progress Bar Bulanan -->
+            <div class="glass-panel p-4 mb-6">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-xs text-slate-300 font-medium">Terpakai dari Target (Bulan Ini)</span>
+                    <span class="text-white mono font-bold" id="percentage-text">0%</span>
+                </div>
+                <div class="w-full bg-slate-700 rounded-full h-3 overflow-hidden">
+                    <div id="progress-fill" class="progress-bar bg-green-500 h-3 rounded-full" style="width: 0%"></div>
+                </div>
+                <div class="flex justify-between mt-3 text-xs">
+                    <span class="text-slate-400">Total Terpakai (Bulan Ini):</span>
+                    <span class="text-white font-bold mono"><span id="total-spent-cny">¥ 0</span> (<span id="total-spent-rp">Rp 0</span>)</span>
+                </div>
+                <p id="warning-text" class="text-xs text-red-400 mt-3 hidden font-bold bg-red-900/20 p-2 rounded border border-red-900/50 text-center">
+                    ⚠️ BUDGET HABIS! Jangan belanja lagi!
+                </p>
+            </div>
+
+            <!-- Input Form -->
+            <form id="expense-form" class="glass-panel p-4 mb-6 space-y-3">
+                <div>
+                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Keterangan</label>
+                    <input type="text" id="item-name" placeholder="Cth: Makan Hotpot, Beli Kereta..." required class="w-full input-field rounded-lg px-3 py-2.5 text-sm">
+                </div>
+                <div class="relative">
+                    <label class="block text-[10px] text-slate-400 uppercase mb-1">Harga (Kuai / CNY)</label>
+                    <div class="absolute left-3 top-9 text-slate-500 font-bold">¥</div>
+                    <input type="number" id="item-price" placeholder="0" required min="1" step="0.1" class="w-full input-field rounded-lg px-3 py-2.5 text-sm pl-8">
+                </div>
+                <button type="submit" class="btn-add w-full text-white font-bold py-3 rounded-lg shadow-lg flex justify-center items-center gap-2">
+                    <i class="fas fa-plus-circle"></i> Catat Pengeluaran
+                </button>
+            </form>
+
+            <!-- Tombol Reset Bulan -->
+            <div class="glass-panel p-4 mb-6 border-2 border-purple-500/30">
+                <div class="flex items-center gap-3 mb-3">
+                    <div class="w-10 h-10 rounded-full bg-purple-500/20 flex items-center justify-center">
+                        <i class="fas fa-calendar-plus text-purple-400"></i>
+                    </div>
+                    <div>
+                        <h3 class="text-sm font-bold text-white">Mulai Bulan Baru</h3>
+                        <p class="text-[10px] text-slate-400">Reset progress, simpan riwayat</p>
+                    </div>
+                </div>
+                <button onclick="showNewMonthModal()" class="btn-reset w-full text-white font-bold py-3 rounded-lg shadow-lg flex justify-center items-center gap-2">
+                    <i class="fas fa-redo-alt"></i> Reset Bulan Ini & Mulai Fresh
+                </button>
+            </div>
+        </div>
+
+        <!-- TAB REKAP -->
+        <div id="tab-rekap" class="tab-content">
+            <!-- Grafik Garis -->
+            <div class="glass-panel p-4 mb-6">
+                <h3 class="text-sm font-bold text-white mb-4 flex items-center gap-2">
+                    <i class="fas fa-chart-line text-purple-400"></i>
+                    Trend Pengeluaran 6 Bulan Terakhir
+                </h3>
+                <div class="chart-container">
+                    <canvas id="expenseChart"></canvas>
+                </div>
+            </div>
+
+            <!-- Statistik -->
+            <div class="grid grid-cols-2 gap-3 mb-6">
+                <div class="glass-panel p-4">
+                    <div class="text-[10px] text-slate-400 uppercase mb-1">Rata-rata/Bulan</div>
+                    <div class="text-lg font-bold text-blue-400 mono" id="avg-monthly">Rp 0</div>
+                </div>
+                <div class="glass-panel p-4">
+                    <div class="text-[10px] text-slate-400 uppercase mb-1">Paling Boros</div>
+                    <div class="text-lg font-bold text-red-400 mono" id="highest-month">-</div>
+                </div>
+            </div>
+
+            <!-- Rekap Per Bulan -->
+            <h3 class="text-sm font-bold text-slate-300 mb-3 flex items-center gap-2">
+                <i class="fas fa-calendar-alt text-red-500"></i> Rekap Per Bulan
+            </h3>
+            <div id="monthly-summary-list">
+            </div>
+        </div>
+
+        <!-- TAB RIWAYAT -->
+        <div id="tab-riwayat" class="tab-content">
+            <!-- Filter Bulan -->
+            <div class="glass-panel p-4 mb-6">
+                <label class="block text-[10px] text-slate-400 uppercase mb-2">Filter Bulan</label>
+                <select id="month-filter" onchange="filterHistoryByMonth()" class="w-full input-field rounded-lg px-3 py-2.5 text-sm">
+                    <option value="all">Semua Bulan</option>
+                </select>
+            </div>
+
+            <h3 class="text-sm font-bold text-slate-300 mb-3 flex items-center gap-2">
+                <i class="fas fa-history text-red-500"></i> Riwayat Transaksi
+            </h3>
+            <ul id="expense-list" class="space-y-2 max-h-[600px] overflow-y-auto pr-1">
+                <li class="text-center text-slate-500 text-xs py-4 italic">Belum ada pengeluaran.</li>
+            </ul>
+        </div>
+
+    </div>
+
+    <!-- MODAL RESET BULAN -->
+    <div id="new-month-modal" class="fixed inset-0 bg-black/80 backdrop-blur-sm z-50 hidden flex items-center justify-center p-4">
+        <div class="glass-panel p-6 max-w-sm w-full border-2 border-purple-500">
+            <div class="text-center mb-4">
+                <div class="w-16 h-16 rounded-full bg-purple-500/20 flex items-center justify-center mx-auto mb-3">
+                    <i class="fas fa-calendar-check text-purple-400 text-2xl"></i>
+                </div>
+                <h2 class="text-xl font-bold text-white">Mulai Bulan Baru?</h2>
+                <p class="text-xs text-slate-400 mt-2">
+                    Ini akan reset progress bulan ini ke 0%, tapi semua riwayat transaksi <span class="text-purple-400 font-bold">TETAP TERSIMPAN</span>.
+                </p>
+            </div>
+            
+            <div class="mb-4">
+                <label class="block text-[10px] text-slate-400 uppercase mb-1">Target Budget Bulan Ini (Rp)</label>
+                <input type="number" id="new-month-target" value="2500000" class="w-full input-field rounded-lg px-3 py-3 text-sm font-bold text-center">
+            </div>
+
+            <div class="flex gap-2">
+                <button onclick="hideNewMonthModal()" class="flex-1 bg-slate-700 hover:bg-slate-600 text-white font-bold py-3 rounded-lg">
+                    Batal
+                </button>
+                <button onclick="confirmNewMonth()" class="flex-1 btn-reset text-white font-bold py-3 rounded-lg">
+                    <i class="fas fa-check mr-1"></i> Mulai!
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // State Management
+        let expenses = JSON.parse(localStorage.getItem('china_expenses')) || [];
+        let targetRP = parseFloat(localStorage.getItem('china_target')) || 2500000;
+        let kurs = parseFloat(localStorage.getItem('china_kurs')) || 2200;
+        let currentMonth = localStorage.getItem('china_current_month') || new Date().getMonth();
+        let currentYear = localStorage.getItem('china_current_year') || new Date().getFullYear();
+        let expenseChart = null;
+
+        // Elements
+        const form = document.getElementById('expense-form');
+        const inpName = document.getElementById('item-name');
+        const inpPrice = document.getElementById('item-price');
+        const listEl = document.getElementById('expense-list');
+        const inpTarget = document.getElementById('setting-target');
+        const inpKurs = document.getElementById('setting-kurs');
+        const modal = document.getElementById('new-month-modal');
+        const newMonthTargetInput = document.getElementById('new-month-target');
+        const monthFilter = document.getElementById('month-filter');
+
+        inpTarget.value = targetRP;
+        inpKurs.value = kurs;
+        newMonthTargetInput.value = targetRP;
+
+        // Helper Functions
+        function formatRP(num) {
+            return new Intl.NumberFormat('id-ID', { style: 'currency', currency: 'IDR', minimumFractionDigits: 0 }).format(num);
+        }
+
+        function formatCNY(num) {
+            return "¥ " + num.toFixed(2);
+        }
+
+        function getMonthName(month) {
+            const months = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+            return months[month];
+        }
+
+        function getMonthNameFull(month) {
+            const months = ['Januari', 'Februari', 'Maret', 'April', 'Mei', 'Juni', 'Juli', 'Agustus', 'September', 'Oktober', 'November', 'Desember'];
+            return months[month];
+        }
+
+        // Tab Switching
+        function switchTab(tabName) {
+            document.querySelectorAll('.tab-content').forEach(tab => tab.classList.remove('active'));
+            document.querySelectorAll('.tab-btn').forEach(btn => btn.classList.remove('active'));
+            
+            document.getElementById(`tab-${tabName}`).classList.add('active');
+            event.target.closest('.tab-btn').classList.add('active');
+            
+            if(tabName === 'rekap') {
+                setTimeout(() => {
+                    updateChart();
+                    updateMonthlySummary();
+                }, 100);
+            }
+            
+            if(tabName === 'riwayat') {
+                populateMonthFilter();
+                renderHistory();
+            }
+        }
+
+        function updateMonthBadge() {
+            document.getElementById('current-month-badge').innerText = `${getMonthName(currentMonth)} ${currentYear}`;
+        }
+
+        function getDaysUntilPayday() {
+            const today = new Date();
+            const currentDay = today.getDate();
+            const currentMonthDate = today.getMonth();
+            const currentYearDate = today.getFullYear();
+            
+            let payday = new Date(currentYearDate, currentMonthDate, 25);
+            
+            if (currentDay > 25) {
+                payday = new Date(currentYearDate, currentMonthDate + 1, 25);
+            }
+            
+            const diffTime = payday - today;
+            const diffDays = Math.ceil(diffTime / (1000 * 60 * 60 * 24));
+            
+            return Math.max(0, diffDays);
+        }
+
+        function getTodaySpendingCNY() {
+            const today = new Date();
+            const todayDay = today.getDate();
+            
+            return expenses
+                .filter(ex => {
+                    const parts = ex.date.split(' ');
+                    const exDay = parseInt(parts[0]);
+                    return exDay === todayDay;
+                })
+                .reduce((sum, ex) => sum + ex.priceCNY, 0);
+        }
+
+        function getThisMonthSpendingCNY() {
+            return expenses
+                .filter(ex => ex.month === parseInt(currentMonth) && ex.year === parseInt(currentYear))
+                .reduce((sum, ex) => sum + ex.priceCNY, 0);
+        }
+
+        function getLifetimeSpendingCNY() {
+            return expenses.reduce((sum, ex) => sum + ex.priceCNY, 0);
+        }
+
+        function getMonthlyExpenses() {
+            const monthlyData = {};
+            
+            expenses.forEach(ex => {
+                const key = `${ex.year}-${ex.month}`;
+                if(!monthlyData[key]) {
+                    monthlyData[key] = {
+                        month: ex.month,
+                        year: ex.year,
+                        total: 0,
+                        count: 0
+                    };
+                }
+                monthlyData[key].total += ex.priceCNY;
+                monthlyData[key].count++;
+            });
+            
+            return Object.values(monthlyData).sort((a, b) => {
+                if(a.year !== b.year) return b.year - a.year;
+                return b.month - a.month;
+            });
+        }
+
+        // Update Chart
+        function updateChart() {
+            const ctx = document.getElementById('expenseChart').getContext('2d');
+            const monthlyData = getMonthlyExpenses().slice(0, 6).reverse();
+            
+            const labels = monthlyData.map(d => `${getMonthName(d.month)} ${d.year}`);
+            const data = monthlyData.map(d => parseFloat((d.total * kurs).toFixed(0)));
+            
+            if(expenseChart) {
+                expenseChart.destroy();
+            }
+            
+            expenseChart = new Chart(ctx, {
+                type: 'line',
+                data: {
+                    labels: labels,
+                    datasets: [{
+                        label: 'Pengeluaran (Rp)',
+                        data: data,
+                        borderColor: '#ef4444',
+                        backgroundColor: 'rgba(239, 68, 68, 0.1)',
+                        borderWidth: 3,
+                        fill: true,
+                        tension: 0.4,
+                        pointBackgroundColor: '#ef4444',
+                        pointBorderColor: '#fff',
+                        pointBorderWidth: 2,
+                        pointRadius: 5,
+                        pointHoverRadius: 7
+                    }]
+                },
+                options: {
+                    responsive: true,
+                    maintainAspectRatio: false,
+                    plugins: {
+                        legend: { display: false },
+                        tooltip: {
+                            mode: 'index',
+                            intersect: false,
+                            callbacks: {
+                                label: function(context) {
+                                    return formatRP(context.parsed.y);
+                                }
+                            }
+                        }
+                    },
+                    scales: {
+                        y: {
+                            beginAtZero: true,
+                            grid: { color: 'rgba(255, 255, 255, 0.05)' },
+                            ticks: { 
+                                color: '#94a3b8',
+                                callback: function(value) {
+                                    return 'Rp ' + (value / 1000000).toFixed(1) + 'jt';
+                                }
+                            }
+                        },
+                        x: {
+                            grid: { display: false },
+                            ticks: { color: '#94a3b8' }
+                        }
+                    }
+                }
+            });
+        }
+
+        // Update Monthly Summary
+        function updateMonthlySummary() {
+            const monthlyData = getMonthlyExpenses();
+            const listEl = document.getElementById('monthly-summary-list');
+            
+            if(monthlyData.length === 0) {
+                listEl.innerHTML = '<p class="text-center text-slate-500 text-xs py-4 italic">Belum ada data</p>';
+                document.getElementById('avg-monthly').innerText = formatRP(0);
+                document.getElementById('highest-month').innerText = '-';
+                return;
+            }
+            
+            const totalAll = monthlyData.reduce((sum, d) => sum + d.total, 0);
+            const avg = (totalAll / monthlyData.length) * kurs;
+            document.getElementById('avg-monthly').innerText = formatRP(avg);
+            
+            const highest = monthlyData.reduce((max, d) => d.total > max.total ? d : max, monthlyData[0]);
+            document.getElementById('highest-month').innerText = getMonthNameFull(highest.month);
+            
+            listEl.innerHTML = monthlyData.slice(0, 12).map(d => {
+                const totalRP = d.total * kurs;
+                const percent = targetRP > 0 ? (totalRP / targetRP * 100).toFixed(1) : 0;
+                const isCurrentMonth = d.month === parseInt(currentMonth) && d.year === parseInt(currentYear);
+                
+                return `
+                    <div class="monthly-card ${isCurrentMonth ? 'border-purple-500/50' : ''}">
+                        <div class="flex justify-between items-center mb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="font-bold text-white">${getMonthNameFull(d.month)} ${d.year}</span>
+                                ${isCurrentMonth ? '<span class="text-[10px] bg-purple-500/20 text-purple-400 px-2 py-0.5 rounded">Bulan Ini</span>' : ''}
+                            </div>
+                            <span class="font-bold text-red-400 mono">${formatRP(totalRP)}</span>
+                        </div>
+                        <div class="flex justify-between text-xs text-slate-400">
+                            <span>${d.count} transaksi</span>
+                            <span>${percent}% dari target</span>
+                        </div>
+                        <div class="w-full bg-slate-700 rounded-full h-2 mt-2">
+                            <div class="bg-red-500 h-2 rounded-full" style="width: ${Math.min(percent, 100)}%"></div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+        }
+
+        // Populate Month Filter
+        function populateMonthFilter() {
+            const monthlyData = getMonthlyExpenses();
+            const uniqueMonths = [...new Set(monthlyData.map(d => `${d.year}-${d.month}`))];
+            
+            monthFilter.innerHTML = '<option value="all">Semua Bulan</option>';
+            uniqueMonths.forEach(key => {
+                const [year, month] = key.split('-').map(Number);
+                const option = document.createElement('option');
+                option.value = key;
+                option.textContent = `${getMonthNameFull(parseInt(month))} ${year}`;
+                monthFilter.appendChild(option);
+            });
+        }
+
+        // Filter History
+        function filterHistoryByMonth() {
+            renderHistory();
+        }
+
+        function renderHistory() {
+            const filterValue = monthFilter.value;
+            let filteredExpenses = expenses;
+            
+            if(filterValue !== 'all') {
+                const [year, month] = filterValue.split('-').map(Number);
+                filteredExpenses = expenses.filter(ex => ex.year === year && ex.month === month);
+            }
+            
+            if(filteredExpenses.length === 0) {
+                listEl.innerHTML = '<li class="text-center text-slate-500 text-xs py-4 italic">Belum ada pengeluaran.</li>';
+                return;
+            }
+            
+            listEl.innerHTML = filteredExpenses.map(ex => `
+                <li class="glass-panel p-3 flex justify-between items-center">
+                    <div>
+                        <div class="font-semibold text-white text-sm">${ex.name}</div>
+                        <div class="text-[10px] text-slate-400">${ex.date}</div>
+                    </div>
+                    <div class="flex items-center gap-3">
+                        <div class="text-right">
+                            <div class="font-bold text-red-400 text-sm">-¥ ${ex.priceCNY.toFixed(2)}</div>
+                            <div class="text-[10px] text-slate-500">(${formatRP(ex.priceCNY * kurs)})</div>
+                        </div>
+                        <button onclick="deleteExpense(${ex.id})" class="text-slate-600 hover:text-red-400 p-1"><i class="fas fa-trash"></i></button>
+                    </div>
+                </li>
+            `).join('');
+        }
+
+        function saveSettings() {
+            const newTarget = parseFloat(inpTarget.value);
+            const newKurs = parseFloat(inpKurs.value);
+            
+            if(newTarget && newKurs) {
+                targetRP = newTarget;
+                kurs = newKurs;
+                localStorage.setItem('china_target', targetRP);
+                localStorage.setItem('china_kurs', kurs);
+                alert("Kurs dan Target berhasil diupdate!");
+                updateUI();
+            }
+        }
+
+        function addExpense(e) {
+            e.preventDefault();
+            const name = inpName.value;
+            const priceCNY = parseFloat(inpPrice.value);
+
+            if(!name || isNaN(priceCNY)) return;
+
+            const now = new Date();
+            const expense = {
+                id: Date.now(),
+                name: name,
+                priceCNY: priceCNY,
+                date: now.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', hour: '2-digit', minute:'2-digit' }),
+                month: now.getMonth(),
+                year: now.getFullYear()
+            };
+
+            expenses.unshift(expense);
+            localStorage.setItem('china_expenses', JSON.stringify(expenses));
+            
+            inpName.value = '';
+            inpPrice.value = '';
+            inpName.focus();
+            updateUI();
+        }
+
+        function deleteExpense(id) {
+            if(confirm('Hapus item ini?')) {
+                expenses = expenses.filter(ex => ex.id !== id);
+                localStorage.setItem('china_expenses', JSON.stringify(expenses));
+                updateUI();
+            }
+        }
+
+        function resetData() {
+            if(confirm('⚠️ Hapus SEMUA data?')) {
+                expenses = [];
+                targetRP = 2500000;
+                kurs = 2200;
+                currentMonth = new Date().getMonth();
+                currentYear = new Date().getFullYear();
+                
+                localStorage.setItem('china_expenses', JSON.stringify(expenses));
+                localStorage.setItem('china_target', targetRP);
+                localStorage.setItem('china_kurs', kurs);
+                localStorage.setItem('china_current_month', currentMonth);
+                localStorage.setItem('china_current_year', currentYear);
+                
+                inpTarget.value = targetRP;
+                inpKurs.value = kurs;
+                updateUI();
+            }
+        }
+
+        function showNewMonthModal() {
+            newMonthTargetInput.value = targetRP;
+            modal.classList.remove('hidden');
+        }
+
+        function hideNewMonthModal() {
+            modal.classList.add('hidden');
+        }
+
+        function confirmNewMonth() {
+            const newTarget = parseFloat(newMonthTargetInput.value);
+            
+            if(!newTarget || newTarget <= 0) {
+                alert('Masukkan target budget yang valid!');
+                return;
+            }
+
+            targetRP = newTarget;
+            localStorage.setItem('china_target', targetRP);
+
+            const today = new Date();
+            currentMonth = today.getMonth();
+            currentYear = today.getFullYear();
+            localStorage.setItem('china_current_month', currentMonth);
+            localStorage.setItem('china_current_year', currentYear);
+
+            alert('✅ Bulan baru dimulai!');
+            hideNewMonthModal();
+            updateUI();
+        }
+
+        function updateUI() {
+            const thisMonthCNY = getThisMonthSpendingCNY();
+            const lifetimeCNY = getLifetimeSpendingCNY();
+            const thisMonthRP = thisMonthCNY * kurs;
+            
+            const sisaRP = targetRP - thisMonthRP;
+            const sisaCNY = sisaRP / kurs;
+            const percent = Math.min((thisMonthRP / targetRP) * 100, 100);
+
+            document.getElementById('display-sisa-rp').innerText = formatRP(sisaRP);
+            document.getElementById('display-sisa-cny').innerText = formatCNY(sisaCNY);
+            document.getElementById('total-spent-rp').innerText = formatRP(thisMonthRP);
+            document.getElementById('total-spent-cny').innerText = formatCNY(thisMonthCNY);
+            document.getElementById('percentage-text').innerText = percent.toFixed(1) + '%';
+
+            updateMonthBadge();
+
+            const bar = document.getElementById('progress-fill');
+            const warning = document.getElementById('warning-text');
+            const sisaRpEl = document.getElementById('display-sisa-rp');
+            const cardRp = sisaRpEl.parentElement;
+
+            bar.style.width = percent + '%';
+            bar.className = 'progress-bar h-3 rounded-full';
+            cardRp.className = 'glass-panel p-4 text-center border-b-4';
+
+            if(sisaRP < 0) {
+                bar.classList.add('bg-red-600');
+                cardRp.classList.add('border-red-600');
+                sisaRpEl.className = 'text-xl font-bold text-red-500 mono';
+                warning.classList.remove('hidden');
+            } else if(sisaRP < (targetRP * 0.2)) {
+                bar.classList.add('bg-yellow-500');
+                cardRp.classList.add('border-yellow-500');
+                sisaRpEl.className = 'text-xl font-bold text-yellow-400 mono';
+                warning.classList.add('hidden');
+            } else {
+                bar.classList.add('bg-green-500');
+                cardRp.classList.add('border-green-500');
+                sisaRpEl.className = 'text-xl font-bold text-green-400 mono';
+                warning.classList.add('hidden');
+            }
+
+            // ============================================
+            // 🔥 DAILY ALLOWANCE - FIXED CALCULATION
+            // ============================================
+            const daysLeft = getDaysUntilPayday();
+            const todaySpendCNY = getTodaySpendingCNY();
+            
+            // Hitung jatah harian - FIXED!
+            let dailyAllowanceCNY = 0;
+            if (daysLeft > 0) {
+                dailyAllowanceCNY = sisaCNY / daysLeft;
+            } else {
+                // Kalau hari gajian (tgl 25) atau udah lewat, jatah = sisa budget hari itu
+                dailyAllowanceCNY = sisaCNY;
+            }
+            
+            const dailyRemaining = dailyAllowanceCNY - todaySpendCNY;
+            
+            document.getElementById('daily-remaining').innerText = formatCNY(Math.max(0, dailyRemaining));
+            document.getElementById('daily-allowance-text').innerText = formatCNY(dailyAllowanceCNY);
+            document.getElementById('today-spent-text').innerText = formatCNY(todaySpendCNY);
+            document.getElementById('days-countdown').innerText = daysLeft + ' hari';
+            
+            // Hitung persentase - FIXED!
+            let dailyPercent = 0;
+            if (dailyAllowanceCNY > 0) {
+                dailyPercent = Math.min((todaySpendCNY / dailyAllowanceCNY) * 100, 100);
+            } else if (todaySpendCNY > 0) {
+                dailyPercent = 100; // Kalau ada pengeluaran tapi jatah 0, langsung 100%
+            }
+            
+            document.getElementById('daily-percent-text').innerText = dailyPercent.toFixed(1) + '%';
+            
+            // Update progress bar - FIXED!
+            const dailyBar = document.getElementById('daily-progress-bar');
+            dailyBar.style.width = dailyPercent + '%';
+            
+            dailyBar.className = 'progress-bar h-3 rounded-full';
+            
+            if (dailyPercent >= 100) {
+                dailyBar.classList.add('bg-red-500');
+            } else if (dailyPercent >= 75) {
+                dailyBar.classList.add('bg-yellow-500');
+            } else if (dailyPercent >= 50) {
+                dailyBar.classList.add('bg-blue-400');
+            } else {
+                dailyBar.classList.add('bg-green-400');
+            }
+            
+            // Warning - FIXED!
+            const dailyWarning = document.getElementById('daily-warning');
+            const allowanceCard = document.querySelector('.allowance-badge');
+            
+            if (todaySpendCNY > dailyAllowanceCNY && (daysLeft > 0 || (dailyAllowanceCNY === 0 && todaySpendCNY > 0))) {
+                dailyWarning.classList.remove('hidden');
+                allowanceCard.classList.add('over-limit');
+            } else {
+                dailyWarning.classList.add('hidden');
+                allowanceCard.classList.remove('over-limit');
+            }
+        }
+
+        form.addEventListener('submit', addExpense);
+        updateUI();
+        setInterval(updateUI, 60 * 60 * 1000);
+    </script>
+</body>
+</html>
